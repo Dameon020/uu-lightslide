@@ -82,13 +82,20 @@ check(paused.percent == 100 && paused.previousSlowPercent == 5, "old paused pref
 paused.toggleOriginal(); check(paused.percent == 5, "paused legacy restores previous speed")
 let fresh = LightSlideSettings(values: [:])
 check(fresh.percent == 10 && !fresh.onboardingComplete && fresh.mode == .automatic, "new install enters onboarding")
+check(fresh.menuBarIconVisible, "new install shows the menu bar icon")
+let hidden = LightSlideSettings(values: ["slowFraction": 0.1, "menuBarIconVisible": false])
+check(!hidden.menuBarIconVisible, "hidden menu bar preference is restored")
 let suiteName = "local.rixin.UUScrollHelper.test-" + UUID().uuidString
 let testDefaults = UserDefaults(suiteName: suiteName)!
 testDefaults.set(false, forKey: "loginConfigured")
 prefs.save(to: testDefaults)
 let roundtrip = LightSlideSettings(values: testDefaults.dictionaryRepresentation())
 check(roundtrip.percent == 50 && roundtrip.mode == .all, "speed and compatibility persist")
+check(roundtrip.menuBarIconVisible, "saving speed does not alter menu bar visibility")
 check(testDefaults.bool(forKey: "loginConfigured") == false, "saving speed does not alter login preference")
+prefs.menuBarIconVisible = false
+prefs.save(to: testDefaults)
+check(!LightSlideSettings(values: testDefaults.dictionaryRepresentation()).menuBarIconVisible, "menu bar visibility persists")
 testDefaults.removePersistentDomain(forName: suiteName)
 for value in [1, 5, 10, 25, 50, 99, 100] {
     check(SpeedScale.percent(position: SpeedScale.position(percent: value), snap: false) == value, "log mapping roundtrip")
