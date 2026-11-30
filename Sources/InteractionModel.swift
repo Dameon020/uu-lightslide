@@ -7,6 +7,7 @@ struct LightSlideSettings {
     var previousSlowPercent: Int
     var mode: ScrollMode
     var onboardingComplete: Bool
+    var menuBarIconVisible: Bool
 
     init(values: [String: Any]) {
         reverseX = (values["reverseHorizontal"] as? NSNumber)?.boolValue ?? false
@@ -21,6 +22,7 @@ struct LightSlideSettings {
         if (values["disabled"] as? NSNumber)?.boolValue == true { percent = 100 }
         onboardingComplete = (values["compactOnboardingComplete"] as? NSNumber)?.boolValue
             ?? (values["slowFraction"] != nil)
+        menuBarIconVisible = (values["menuBarIconVisible"] as? NSNumber)?.boolValue ?? true
     }
 
     mutating func setPercent(_ value: Int) {
@@ -41,6 +43,7 @@ struct LightSlideSettings {
         defaults.set(mode.rawValue, forKey: "scrollMode")
         defaults.set(false, forKey: "disabled")
         defaults.set(onboardingComplete, forKey: "compactOnboardingComplete")
+        defaults.set(menuBarIconVisible, forKey: "menuBarIconVisible")
         // Login-item preferences are deliberately not part of speed/mode persistence.
     }
 }

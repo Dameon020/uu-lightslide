@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var onboardingUUStart = 0
     var onboardingAdjustedStart = 0
     var onboardingConfirmedAt: TimeInterval?
+    var popoverCloseObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -51,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.more.target = self; panel.more.action = #selector(showMore)
         panel.resized = { [weak self] size in self?.popover.contentSize = size }
         popover.contentViewController = panel; popover.behavior = .transient
+        applyMenuBarIconVisibility()
+        popoverCloseObserver = NotificationCenter.default.addObserver(
+            forName: NSPopover.didCloseNotification, object: popover, queue: .main
+        ) { [weak self] _ in self?.hideMenuBarIconForCurrentSessionIfNeeded() }
         // Existing explicit login choices are not changed by this UI migration.
         if !defaults.bool(forKey: "loginConfigured") {
             do { try SMAppService.mainApp.register(); defaults.set(true, forKey: "loginConfigured") }
@@ -78,9 +83,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showPopover() {
         guard let button = status.button else { return }
+        showMenuBarIconTemporarily()
         refresh()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    @objc func toggleMenuBarIcon() {
+        let shouldHide = settings.menuBarIconVisible
+        settings.menuBarIconVisible = !shouldHide
+        settings.save(to: defaults)
+        if shouldHide {
+            status.isVisible = false
+            popover.performClose(nil)
+        } else {
+            showMenuBarIconTemporarily()
+            DispatchQueue.main.async { [weak self] in self?.showPopover() }
+        }
+    }
+
+    private func showMenuBarIconTemporarily() {
+        if !settings.menuBarIconVisible, #available(macOS 14.0, *) {
+            status.isVisible = true
+        }
+    }
+
+    private func applyMenuBarIconVisibility() {
+        if #available(macOS 14.0, *) { status.isVisible = settings.menuBarIconVisible }
+        else if !settings.menuBarIconVisible { popover.performClose(nil) }
+    }
+
+    private func hideMenuBarIconForCurrentSessionIfNeeded() {
+        guard !settings.menuBarIconVisible else { return }
+        if #available(macOS 14.0, *) { status.isVisible = false }
     }
 
     func refresh() {
@@ -176,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func showMore() {
         let menu = NSMenu(); menu.autoenablesItems = false
         menu.addItem(item("登录 Mac 时自动启动", action: #selector(loginChanged), checked: SMAppService.mainApp.status == .enabled))
+        menu.addItem(item("在菜单栏中隐藏图标", action: #selector(toggleMenuBarIcon), checked: !settings.menuBarIconVisible))
         let advanced = NSMenu()
         advanced.addItem(item("自动识别 UU", action: #selector(useAutomatic), checked: settings.mode == .automatic))
         advanced.addItem(item("兼容模式（也影响本机）", action: #selector(useCompatibility), checked: settings.mode == .all))
@@ -223,9 +259,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let url = Bundle.main.url(forResource: "guide", withExtension: "html") { NSWorkspace.shared.open(url) }
     }
     @objc func quit() { NSApp.terminate(nil) }
-    func applicationWillTerminate(_ notification: Notification) { timer?.invalidate(); engine.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        if let popoverCloseObserver { NotificationCenter.default.removeObserver(popoverCloseObserver) }
+        timer?.invalidate(); engine.stop()
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !popover.isShown { showPopover() }; return true
+        if status.button == nil { return true }
+        if !popover.isShown { showPopover() }
+        return true
     }
 }
 
