@@ -2,7 +2,7 @@ import Cocoa
 import ApplicationServices
 import ServiceManagement
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let engine = ScrollEngine()
     let defaults = UserDefaults.standard
     var settings = LightSlideSettings(values: [:])
@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var onboardingUUStart = 0
     var onboardingAdjustedStart = 0
     var onboardingConfirmedAt: TimeInterval?
-    var popoverCloseObserver: NSObjectProtocol?
+    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -50,12 +50,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.reverseVertical.target = self; panel.reverseVertical.action = #selector(directionChanged)
         panel.reverseHorizontal.target = self; panel.reverseHorizontal.action = #selector(directionChanged)
         panel.more.target = self; panel.more.action = #selector(showMore)
-        panel.resized = { [weak self] size in self?.popover.contentSize = size }
+        panel.resized = { [weak self] size in
+            self?.popover.contentSize = size
+            self?.settingsWindow?.setContentSize(size)
+        }
         popover.contentViewController = panel; popover.behavior = .transient
-        applyMenuBarIconVisibility()
-        popoverCloseObserver = NotificationCenter.default.addObserver(
-            forName: NSPopover.didCloseNotification, object: popover, queue: .main
-        ) { [weak self] _ in self?.hideMenuBarIconForCurrentSessionIfNeeded() }
+        status.isVisible = settings.menuBarIconVisible
         // Existing explicit login choices are not changed by this UI migration.
         if !defaults.bool(forKey: "loginConfigured") {
             do { try SMAppService.mainApp.register(); defaults.set(true, forKey: "loginConfigured") }
@@ -64,7 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refresh()
         timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
         RunLoop.main.add(timer!, forMode: .common)
-        if !settings.onboardingComplete || !engine.running { DispatchQueue.main.async { self.showPopover() } }
+        if settings.menuBarIconVisible && (!settings.onboardingComplete || !engine.running) {
+            DispatchQueue.main.async { self.showPopover() }
+        }
     }
 
     private func applySettings() {
@@ -82,40 +84,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showPopover() {
-        guard let button = status.button else { return }
-        showMenuBarIconTemporarily()
+        if let settingsWindow {
+            settingsWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        guard let button = status?.button else { return }
         refresh()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }
 
+    private func showSettingsWindow() {
+        if let settingsWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            settingsWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        popover.contentViewController = nil
+        refresh()
+        let window = NSWindow(contentRect: panel.view.bounds, styleMask: [.titled, .closable],
+                              backing: .buffered, defer: false)
+        window.title = "UU 轻滑"
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.contentViewController = panel
+        settingsWindow = window
+        window.center()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settingsWindow else { return }
+        window.contentViewController = nil
+        settingsWindow = nil
+        popover.contentViewController = panel
+    }
+
     @objc func toggleMenuBarIcon() {
-        let shouldHide = settings.menuBarIconVisible
-        settings.menuBarIconVisible = !shouldHide
+        settings.menuBarIconVisible.toggle()
         settings.save(to: defaults)
-        if shouldHide {
-            status.isVisible = false
-            popover.performClose(nil)
-        } else {
-            showMenuBarIconTemporarily()
-            DispatchQueue.main.async { [weak self] in self?.showPopover() }
-        }
-    }
-
-    private func showMenuBarIconTemporarily() {
-        if !settings.menuBarIconVisible, #available(macOS 14.0, *) {
-            status.isVisible = true
-        }
-    }
-
-    private func applyMenuBarIconVisibility() {
-        if #available(macOS 14.0, *) { status.isVisible = settings.menuBarIconVisible }
-        else if !settings.menuBarIconVisible { popover.performClose(nil) }
-    }
-
-    private func hideMenuBarIconForCurrentSessionIfNeeded() {
-        guard !settings.menuBarIconVisible else { return }
-        if #available(macOS 14.0, *) { status.isVisible = false }
+        if !settings.menuBarIconVisible { popover.performClose(nil) }
+        status.isVisible = settings.menuBarIconVisible
     }
 
     func refresh() {
@@ -260,12 +270,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func quit() { NSApp.terminate(nil) }
     func applicationWillTerminate(_ notification: Notification) {
-        if let popoverCloseObserver { NotificationCenter.default.removeObserver(popoverCloseObserver) }
         timer?.invalidate(); engine.stop()
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if status.button == nil { return true }
-        if !popover.isShown { showPopover() }
+        if !settings.menuBarIconVisible { showSettingsWindow() }
+        else if !popover.isShown { showPopover() }
         return true
     }
 }
