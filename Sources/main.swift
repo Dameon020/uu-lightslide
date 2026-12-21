@@ -2,7 +2,7 @@ import Cocoa
 import ApplicationServices
 import ServiceManagement
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let engine = ScrollEngine()
     let defaults = UserDefaults.standard
     var settings = LightSlideSettings(values: [:])
@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var onboardingUUStart = 0
     var onboardingAdjustedStart = 0
     var onboardingConfirmedAt: TimeInterval?
+    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -49,8 +50,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.reverseVertical.target = self; panel.reverseVertical.action = #selector(directionChanged)
         panel.reverseHorizontal.target = self; panel.reverseHorizontal.action = #selector(directionChanged)
         panel.more.target = self; panel.more.action = #selector(showMore)
-        panel.resized = { [weak self] size in self?.popover.contentSize = size }
+        panel.resized = { [weak self] size in
+            self?.popover.contentSize = size
+            self?.settingsWindow?.setContentSize(size)
+        }
         popover.contentViewController = panel; popover.behavior = .transient
+        status.isVisible = settings.menuBarIconVisible
         // Existing explicit login choices are not changed by this UI migration.
         if !defaults.bool(forKey: "loginConfigured") {
             do { try SMAppService.mainApp.register(); defaults.set(true, forKey: "loginConfigured") }
@@ -59,7 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refresh()
         timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
         RunLoop.main.add(timer!, forMode: .common)
-        if !settings.onboardingComplete || !engine.running { DispatchQueue.main.async { self.showPopover() } }
+        if settings.menuBarIconVisible && (!settings.onboardingComplete || !engine.running) {
+            DispatchQueue.main.async { self.showPopover() }
+        }
     }
 
     private func applySettings() {
@@ -77,10 +84,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showPopover() {
-        guard let button = status.button else { return }
+        if let settingsWindow {
+            settingsWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        guard let button = status?.button else { return }
         refresh()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    private func showSettingsWindow() {
+        if let settingsWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            settingsWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+        popover.contentViewController = nil
+        refresh()
+        let window = NSWindow(contentRect: panel.view.bounds, styleMask: [.titled, .closable],
+                              backing: .buffered, defer: false)
+        window.title = "UU 轻滑"
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.contentViewController = panel
+        settingsWindow = window
+        window.center()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settingsWindow else { return }
+        window.contentViewController = nil
+        settingsWindow = nil
+        popover.contentViewController = panel
+    }
+
+    @objc func toggleMenuBarIcon() {
+        settings.menuBarIconVisible.toggle()
+        settings.save(to: defaults)
+        if !settings.menuBarIconVisible { popover.performClose(nil) }
+        status.isVisible = settings.menuBarIconVisible
     }
 
     func refresh() {
@@ -176,6 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func showMore() {
         let menu = NSMenu(); menu.autoenablesItems = false
         menu.addItem(item("登录 Mac 时自动启动", action: #selector(loginChanged), checked: SMAppService.mainApp.status == .enabled))
+        menu.addItem(item("在菜单栏中隐藏图标", action: #selector(toggleMenuBarIcon), checked: !settings.menuBarIconVisible))
         let advanced = NSMenu()
         advanced.addItem(item("自动识别 UU", action: #selector(useAutomatic), checked: settings.mode == .automatic))
         advanced.addItem(item("兼容模式（也影响本机）", action: #selector(useCompatibility), checked: settings.mode == .all))
@@ -223,9 +269,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let url = Bundle.main.url(forResource: "guide", withExtension: "html") { NSWorkspace.shared.open(url) }
     }
     @objc func quit() { NSApp.terminate(nil) }
-    func applicationWillTerminate(_ notification: Notification) { timer?.invalidate(); engine.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        timer?.invalidate(); engine.stop()
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !popover.isShown { showPopover() }; return true
+        if !settings.menuBarIconVisible { showSettingsWindow() }
+        else if !popover.isShown { showPopover() }
+        return true
     }
 }
 
