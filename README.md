@@ -12,16 +12,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Dameon020/uu-lightslide/releases/download/v0.5.0/UU-LightSlide-v0.5.0-universal.dmg"><strong>下载 Mac 安装包</strong></a> ·
+  <a href="https://github.com/Dameon020/uu-lightslide/releases/download/v0.6.1/UU-LightSlide-v0.6.1-universal.dmg"><strong>下载 Mac 安装包</strong></a> ·
   <a href="#安装只需几步">安装</a> ·
   <a href="#怎么用">使用</a> ·
   <a href="#常见问题">常见问题</a> ·
   <a href="https://github.com/Dameon020/uu-lightslide/releases">全部版本</a>
 </p>
 
-> **v0.5.0 已更新**：上下、左右可独立反向；Shift＋滚轮也能横向减速和反转。[查看本次更新](https://github.com/Dameon020/uu-lightslide/releases/tag/v0.5.0)
-
-> **菜单栏隐藏功能（v0.6.1 源码）**：新增“在菜单栏中隐藏图标”开关，位于面板右上角「⋯」；隐藏后再次打开 UU轻滑即可修改设置。
+> **v0.6.1 新增菜单栏图标隐藏功能。** 在「⋯」里勾选隐藏后，UU 轻滑会继续工作。从「应用程序」再次打开即可进入设置。[查看本次更新](https://github.com/Dameon020/uu-lightslide/releases/tag/v0.6.1)
 
 ---
 
@@ -46,9 +44,9 @@ UU 轻滑就是为了解决这件事：
 </p>
 <p align="center"><em>v0.5.0 原生界面渲染：速度与方向直接调，其他设置收进「⋯」。</em></p>
 
-## 这次更新，方向也能自己选
+## 调整滚动方向
 
-主面板新增一行 **反向滚动：上下 / 左右**，两个方向分别控制，关闭时沿用原来的方向，开启后反转对应方向。选择会自动记住。
+主面板的 **反向滚动** 有「上下」「左右」两个选项，两个方向分别控制，关闭时沿用原来的方向，开启后反转对应方向。选择会自动记住。
 
 - **上下、左右独立调整**：可以只反转纵向，也可以只反转横向，或两轴一起反转。
 - **原速也能反向**：100% 只恢复速度，仍保留方向选择。
@@ -79,15 +77,17 @@ UU 轻滑就是为了解决这件事：
 
 **普通用户下载 DMG 即可，不需要下载源码，也不需要安装开发工具。**
 
-- **[下载 UU 轻滑 v0.5.0 · Mac 安装包](https://github.com/Dameon020/uu-lightslide/releases/download/v0.5.0/UU-LightSlide-v0.5.0-universal.dmg)**
-- [备用：应用 ZIP](https://github.com/Dameon020/uu-lightslide/releases/download/v0.5.0/UU-LightSlide-v0.5.0-universal.app.zip)
-- [查看版本说明与校验和](https://github.com/Dameon020/uu-lightslide/releases/tag/v0.5.0)
+- **[下载 UU 轻滑 v0.6.1 · Mac 安装包](https://github.com/Dameon020/uu-lightslide/releases/download/v0.6.1/UU-LightSlide-v0.6.1-universal.dmg)**
+- [备用：应用 ZIP](https://github.com/Dameon020/uu-lightslide/releases/download/v0.6.1/UU-LightSlide-v0.6.1-universal.app.zip)
+- [查看版本说明与校验和](https://github.com/Dameon020/uu-lightslide/releases/tag/v0.6.1)
 
-需要 **macOS 13 或更新版本**，被控 Mac 和手机／iPad 上已有能正常使用的 UU 远程。安装包同时包含 **Apple Silicon（M 系列）和 Intel** 架构。
+**系统验证范围**
 
-> 本工具只装在**被远程控制的 Mac** 上；手机和 iPad 无需额外安装任何东西。
+项目优先验证最新正式版 macOS。**v0.6.1 仅在 macOS 27.3（Apple Silicon）上实机验证。**安装包最低要求 macOS 13，包含 Apple Silicon 和 Intel 构建。较早版本的 macOS 和 Intel 机型未经本版本实机验证。
+
+> UU 轻滑只需安装在被远程控制的 Mac 上。使用前，请确认 Mac 和手机或 iPad 已能通过 UU 远程正常连接。
 >
-> 当前为**未经过 Apple 公证的社区版**。首次打开可能被 macOS 拦截，按下方步骤处理。Apple Silicon 已有实际远控使用反馈；Intel 已完成交叉编译，尚未实机验证。
+> 此社区安装包未经 Apple 公证。首次打开时若出现系统提示，请按下方步骤操作。
 
 ## 安装只需几步
 
@@ -156,8 +156,6 @@ Ctrl、Command、Option 配合滚轮的组合动作保持原样，避免改变�
 <summary><strong>所有软件都能像素级平滑滚动吗？</strong></summary>
 
 应用会缩小系统滚动事件的移动量，但最终呈现还取决于目标软件。个别程序按行或按页吸附，可能仍会出现步进效果。目前没有逐一验证所有应用。
-
-已有 macOS 27.0.1、UU 4.43.1、Apple Silicon 环境的真实手机/iPad远控反馈，确认滚动明显变慢，整体体验良好。欢迎反馈其他组合的使用情况。
 
 </details>
 
